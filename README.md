@@ -18,6 +18,8 @@ The installed game checks GitHub for a newer release each time it starts. When i
 - The main menu then shows **Restart to update to vX.Y.Z**. Click it to update right away.
 - Otherwise the update installs quietly when you close the game.
 - **Check for updates** in the menu checks again on demand.
+- After an update, the game opens a **What's New** screen listing the changes since the version you had before.
+  To read the full update log any time, click the version number in the bottom-right corner of the main menu.
 
 To turn off automatic checks, set `"auto_update": false` in `~/.blockfall.json`.
 When you run from source, the menu tells you about new versions; update with `git pull`.
@@ -91,6 +93,7 @@ the next time you place a piece without clearing a line. Gravity speeds up every
 | `main.py` | Window, menus, single player and battle screens |
 | `updater.py` | Auto-update from GitHub Releases |
 | `version.py` | The app version (single source of truth) |
+| `changelog.py`, `CHANGELOG.md` | Update log shown in the game and used for release notes |
 | `installer/blockfall.iss` | Inno Setup installer script |
 | `tools/make_icon.py` | Regenerates `assets/blockfall.ico` (the .exe icon) from the logo drawing |
 | `tests/` | Unit tests: `python -m unittest discover -s tests` |
@@ -99,8 +102,10 @@ Settings and your best score are stored in `~/.blockfall.json`.
 
 ## Making a release (maintainers)
 
-1. Bump `__version__` in `version.py`, for example to `1.0.1`, and commit.
-2. Tag and push: `git tag v1.0.1 && git push origin main v1.0.1`.
+1. Bump `__version__` in `version.py`, for example to `1.0.2`. Add a `## 1.0.2 - YYYY-MM-DD` section to
+   `CHANGELOG.md`; the What's New screen and the GitHub release notes both come from it, and the tests fail
+   without it. Commit.
+2. Tag and push: `git tag v1.0.2 && git push origin main v1.0.2`.
 3. GitHub Actions runs the tests, builds the installer with Inno Setup, and publishes the release.
    Installed copies pick it up on their next start.
 

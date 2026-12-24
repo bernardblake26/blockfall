@@ -10,6 +10,7 @@ import pygame
 import game as G
 import net
 import ui
+import changelog
 import updater
 from version import __version__
 from sound import Sound
@@ -263,6 +264,8 @@ class MenuScene(Scene):
         self.rects = []
         self.bg = app.menu_bg
         self.awaiting_check = False
+        self.version_rect = pygame.Rect(0, 0, 0, 0)
+        self.version_hover = False
 
     @property
     def text_entry(self):
@@ -371,10 +374,15 @@ class MenuScene(Scene):
             elif e.key == pygame.K_ESCAPE:
                 self.app.quit()
         elif e.type == pygame.MOUSEMOTION:
+            self.version_hover = self.version_rect.collidepoint(e.pos)
             for i, r in enumerate(self.rects):
                 if r.collidepoint(e.pos) and self.sel != i:
                     self.sel = i
         elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+            if self.version_rect.collidepoint(e.pos):
+                self.app.snd.play("confirm")
+                self.app.switch(WhatsNewScene(self.app))
+                return
             for i, r in enumerate(self.rects):
                 if r.collidepoint(e.pos):
                     self.sel = i
@@ -420,7 +428,8 @@ class MenuScene(Scene):
             "Arrow keys / mouse to choose   Enter to select   M mute   F11 fullscreen"
         text(surf, hint, 15, (W // 2, H - 30), ui.DIM, anchor="center")
         text(surf, f"Best score: {self.app.settings['best']:,}", 16, (20, H - 30), ui.DIM, anchor="midleft")
-        text(surf, f"v{__version__}", 16, (W - 20, H - 30), ui.DIM, anchor="midright")
+        self.version_rect = text(surf, f"v{__version__}  -  What's new", 16, (W - 20, H - 30),
+                                 ui.ACCENT if self.version_hover else ui.DIM, anchor="midright")
         if self.message:
             text(surf, self.message, 18, (W // 2, 212), self.message_color, anchor="center", bold=True)
 
@@ -624,6 +633,108 @@ class ControlsScene(Scene):
         text(surf, "Arrows: navigate   Enter / click: change   Delete / right-click: clear   Esc: back    "
                    "(Esc = pause, F11 = fullscreen, M = mute unless bound)",
              14, (W // 2, H - 22), ui.DIM, anchor="center")
+
+
+class WhatsNewScene(Scene):
+    """Update log. Shown automatically after an update, or from the version link in the menu."""
+
+    def __init__(self, app, since=None, updated=False):
+        super().__init__(app)
+        entries = changelog.load()
+        shown = changelog.entries_between(entries, since, __version__) if updated else \
+            changelog.entries_between(entries, None, __version__)
+        self.entries = shown or entries
+        self.updated = updated
+        self.scroll = 0.0
+        self.content_h = 0
+        self.view_h = 1
+        self.button = pygame.Rect(0, 0, 240, 46)
+        self.button.center = (W // 2, H - 62)
+        self.hover = False
+
+    def close(self):
+        self.app.snd.play("confirm")
+        self.app.switch(MenuScene(self.app))
+
+    def scroll_by(self, d):
+        self.scroll = max(0.0, min(self.scroll + d, max(0, self.content_h - self.view_h)))
+
+    def handle(self, e):
+        if e.type == pygame.KEYDOWN:
+            if e.key in ENTER_KEYS or e.key in (pygame.K_ESCAPE, pygame.K_SPACE):
+                self.close()
+            elif e.key == pygame.K_DOWN:
+                self.scroll_by(40)
+            elif e.key == pygame.K_UP:
+                self.scroll_by(-40)
+            elif e.key == pygame.K_PAGEDOWN:
+                self.scroll_by(self.view_h - 40)
+            elif e.key == pygame.K_PAGEUP:
+                self.scroll_by(-(self.view_h - 40))
+        elif e.type == pygame.MOUSEWHEEL:
+            self.scroll_by(-e.y * 48)
+        elif e.type == pygame.MOUSEMOTION:
+            self.hover = self.button.collidepoint(e.pos)
+        elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1 and self.button.collidepoint(e.pos):
+            self.close()
+
+    def update(self, dt):
+        self.app.menu_bg.update(dt)
+
+    def draw(self, surf):
+        surf.fill(ui.BG)
+        self.app.menu_bg.draw(surf)
+        draw_title(surf, "WHAT'S NEW", 76, 48)
+        if self.updated:
+            text(surf, f"Blockfall has been updated to v{__version__}", 20, (W // 2, 122), ui.GREEN,
+                 anchor="center", bold=True)
+        else:
+            text(surf, f"Update log  -  you have v{__version__}", 18, (W // 2, 122), ui.DIM, anchor="center")
+
+        box = ui.panel(surf, (W // 2 - 400, 146, 800, 460))
+        inner = box.inflate(-56, -36)
+        self.view_h = inner.height
+        surf.set_clip(inner)
+        y = inner.y - int(self.scroll)
+        if not self.entries:
+            text(surf, "No update notes were found.", 20, (inner.centerx, inner.y + 40), ui.DIM, anchor="center")
+            text(surf, f"See github.com/{updater.GITHUB_REPO}/releases", 18, (inner.centerx, inner.y + 76),
+                 ui.DIM, anchor="center")
+        for i, (version, date, lines) in enumerate(self.entries):
+            head = text(surf, f"Version {version}", 26, (inner.x, y), ui.ACCENT, bold=True)
+            if version == __version__:
+                text(surf, "CURRENT", 13, (head.right + 12, head.centery), ui.GREEN, anchor="midleft", bold=True)
+            if date:
+                text(surf, date, 16, (inner.right, y + 8), ui.DIM, anchor="topright")
+            y += 44
+            for line in lines:
+                stripped = line.strip()
+                bullet = stripped[:2] in ("- ", "* ")
+                content = (stripped[2:] if bullet else stripped).replace("**", "").replace("`", "")
+                indent = 22 if bullet else 0
+                for j, part in enumerate(ui.wrap(content, 18, inner.width - indent)):
+                    if bullet and j == 0:
+                        pygame.draw.circle(surf, ui.ACCENT, (inner.x + 7, y + 13), 3)
+                    text(surf, part, 18, (inner.x + indent, y), ui.TEXT)
+                    y += 27
+                y += 4
+            y += 22
+        self.content_h = y + int(self.scroll) - inner.y
+        surf.set_clip(None)
+
+        if self.content_h > self.view_h:
+            track = pygame.Rect(box.right - 14, inner.y, 5, inner.height)
+            pygame.draw.rect(surf, ui.WELL, track, border_radius=3)
+            th = max(30, int(track.height * self.view_h / self.content_h))
+            ty = track.y + int((track.height - th) * self.scroll / max(1, self.content_h - self.view_h))
+            pygame.draw.rect(surf, ui.PANEL_EDGE, (track.x, ty, track.width, th), border_radius=3)
+
+        pygame.draw.rect(surf, ui.PANEL, self.button, border_radius=10)
+        pygame.draw.rect(surf, ui.ACCENT, self.button, 2, border_radius=10)
+        text(surf, "Continue", 22, self.button.center, ui.TEXT if self.hover else ui.ACCENT,
+             anchor="center", bold=True)
+        text(surf, "Enter: continue    Up / Down or mouse wheel: scroll", 14, (W // 2, H - 20), ui.DIM,
+             anchor="center")
 
 
 def draw_local_player(surf, g, bx, by, cell, flashes, popups, hold_x, side_w, next_x, next_w):
@@ -1372,6 +1483,7 @@ class App:
         self.screen = pygame.display.set_mode((W, H), pygame.SCALED | pygame.NOFRAME)
         pygame.key.start_text_input()
         self.clock = pygame.time.Clock()
+        settings_existed = SETTINGS_PATH.exists()
         self.settings = load_settings()
         self.keymap = {}
         self.rebuild_keymap()
@@ -1382,7 +1494,18 @@ class App:
         self.update_launched = False
         if self.settings["auto_update"]:
             self.updater.check()
-        self.scene = MenuScene(self)
+        self.scene = self.first_scene(settings_existed)
+
+    def first_scene(self, settings_existed):
+        """After an update, open the update log for everything since the version that ran last."""
+        last = self.settings.get("last_run_version")
+        if last is None and settings_existed:
+            last = "1.0.0"          # 1.0.0 did not record its version yet
+        self.settings["last_run_version"] = __version__
+        self.save()
+        if last and updater.is_newer(__version__, last):
+            return WhatsNewScene(self, since=last, updated=True)
+        return MenuScene(self)
 
     def rebuild_keymap(self):
         self.keymap = {}

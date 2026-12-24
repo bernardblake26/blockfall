@@ -13,11 +13,11 @@ python tools\make_icon.py || exit /b 1
 
 rem Installed version: a folder build (starts faster than one-file).
 python -m PyInstaller --noconfirm --clean --windowed --name Blockfall --icon "%CD%\assets\blockfall.ico" ^
-    --specpath build --distpath dist --workpath build\work main.py || exit /b 1
+    --specpath build --distpath dist --workpath build\work --add-data "%CD%\CHANGELOG.md;." main.py || exit /b 1
 
 rem Portable version: a single exe you can copy anywhere (no auto-update).
 python -m PyInstaller --noconfirm --onefile --windowed --name Blockfall-%VER%-portable --icon "%CD%\assets\blockfall.ico" ^
-    --specpath build --distpath release --workpath build\work-portable main.py || exit /b 1
+    --specpath build --distpath release --workpath build\work-portable --add-data "%CD%\CHANGELOG.md;." main.py || exit /b 1
 
 set "ISCC="
 for %%p in ("%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe") do (

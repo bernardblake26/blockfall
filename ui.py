@@ -46,6 +46,22 @@ def text(surf, s, size, pos, color=TEXT, anchor="topleft", bold=False):
     return rect
 
 
+def wrap(s, size, width, bold=False):
+    """Splits text into lines that fit within `width` pixels."""
+    f = font(size, bold)
+    lines, cur = [], ""
+    for word in s.split():
+        trial = f"{cur} {word}".strip()
+        if f.size(trial)[0] <= width or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    return lines or [""]
+
+
 def _shade(c, f):
     if f >= 1:
         return tuple(min(255, int(v + (255 - v) * (f - 1))) for v in c)
