@@ -3,6 +3,10 @@
 Each release adds a section here. The game shows the new sections after it updates,
 and the release workflow uses the section as the GitHub Release notes.
 
+## 1.0.2 - 2026-12-23
+- Fixed: the game no longer offers an update while its installer is still being uploaded to GitHub.
+- Improved: downloaded updates are checked against GitHub's SHA-256 checksum before installing.
+
 ## 1.0.1 - 2026-12-23
 - New: a "What's new" screen appears after the game updates, listing the changes since your previous version.
 - New: click the version number in the bottom-right corner of the main menu to read the full update log at any time.

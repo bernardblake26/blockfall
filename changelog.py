@@ -18,13 +18,17 @@ def resource_path(name):
 def parse(text):
     """Returns [(version, date, [lines])] in file order (newest first)."""
     entries = []
+    current = None
     for raw in text.splitlines():
         line = raw.rstrip()
         m = HEADER.match(line)
         if m:
             entries.append((m.group(1), (m.group(2) or "").strip(), []))
-        elif entries and line.strip():
-            entries[-1][2].append(line)
+            current = entries[-1]
+        elif line.startswith("#"):
+            current = None          # e.g. "## Unreleased": not shown in the game
+        elif current and line.strip():
+            current[2].append(line)
     return entries
 
 

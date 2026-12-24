@@ -1,3 +1,4 @@
+import hashlib
 import http.server
 import json
 import os
@@ -68,12 +69,31 @@ class TestUpdater(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown()
 
-    def release(self, tag, assets=True):
+    def release(self, tag, assets=True, digest=None):
+        digest = digest or "sha256:" + hashlib.sha256(PAYLOAD).hexdigest()
         FakeGitHub.release = {
             "tag_name": tag, "html_url": "https://example.invalid/r", "draft": False, "prerelease": False,
             "assets": [{"name": f"BlockfallSetup-{tag.lstrip('v')}.exe", "size": len(PAYLOAD),
+                        "state": "uploaded", "digest": digest,
                         "browser_download_url": self.base + "/setup.exe"}] if assets else [],
         }
+
+    def test_release_without_installer_yet_is_ignored(self):
+        self.release("v2.0.0", assets=False)
+        u = updater.Updater(self.base + "/latest", current="1.0.0")
+        u.check()
+        self.assertEqual(wait_for(u, ("uptodate", "available", "error")), "uptodate")
+
+    def test_checksum_mismatch_rejected(self):
+        self.release("v1.3.0", digest="sha256:" + "0" * 64)
+        u = updater.Updater(self.base + "/latest", current="1.0.0")
+        u.check()
+        self.assertEqual(wait_for(u, ("uptodate", "available", "error")), "available")
+        u.download()
+        time.sleep(0.2)
+        wait_for(u, ("available", "ready"))
+        self.assertEqual(u.state, "available")
+        self.assertIn("checksum", u.error)
 
     def test_up_to_date(self):
         self.release("v1.0.0")

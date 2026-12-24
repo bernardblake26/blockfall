@@ -1,4 +1,5 @@
 """Auto-update: checks GitHub Releases for a newer Blockfall, downloads the installer and runs it."""
+import hashlib
 import json
 import os
 import re
@@ -46,6 +47,7 @@ class Updater:
         self.latest = None
         self.asset_url = None
         self.asset_size = 0
+        self.asset_sha256 = None
         self.page_url = RELEASES_URL
         self.progress = 0.0
         self.error = ""
@@ -72,11 +74,18 @@ class Updater:
                 self.state = "uptodate"
                 return
             asset = next((a for a in data.get("assets", [])
-                          if ASSET_PATTERN.match(str(a.get("name", "")))), None)
+                          if ASSET_PATTERN.match(str(a.get("name", "")))
+                          and a.get("state", "uploaded") == "uploaded"), None)
+            if not asset:
+                # The release exists but its installer is still uploading; try again next start.
+                self.state = "uptodate"
+                return
             self.latest = tag.lstrip("vV")
             self.page_url = str(data.get("html_url") or RELEASES_URL)
-            self.asset_url = asset.get("browser_download_url") if asset else None
-            self.asset_size = int(asset.get("size", 0)) if asset else 0
+            self.asset_url = asset.get("browser_download_url")
+            self.asset_size = int(asset.get("size", 0))
+            digest = str(asset.get("digest") or "")
+            self.asset_sha256 = digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else None
             self.state = "available"
         except urllib.error.HTTPError as e:
             if e.code == 404:          # the repo has no releases yet
@@ -108,6 +117,7 @@ class Updater:
         part = dest + ".part"
         try:
             req = urllib.request.Request(self.asset_url, headers={"User-Agent": USER_AGENT})
+            sha = hashlib.sha256()
             with urllib.request.urlopen(req, timeout=30) as r, open(part, "wb") as f:
                 total = int(r.headers.get("Content-Length") or self.asset_size or 0)
                 done = 0
@@ -116,12 +126,15 @@ class Updater:
                     if not chunk:
                         break
                     f.write(chunk)
+                    sha.update(chunk)
                     done += len(chunk)
                     if total:
                         self.progress = min(1.0, done / total)
             expected = self.asset_size or total
             if expected and os.path.getsize(part) != expected:
                 raise IOError("download was incomplete")
+            if self.asset_sha256 and sha.hexdigest() != self.asset_sha256:
+                raise IOError("download is corrupted (checksum mismatch)")
             os.replace(part, dest)
             self.installer_path = dest
             self.progress = 1.0
