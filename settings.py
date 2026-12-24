@@ -27,7 +27,9 @@ DEFAULT_CONTROLS = {
     "hold": [pygame.K_c, pygame.K_LSHIFT],
 }
 RESERVED_KEYS = {pygame.K_ESCAPE, pygame.K_F11}   # always: back/pause and fullscreen
-DEFAULT_DAS, DEFAULT_ARR = 160, 33                # milliseconds
+DEFAULT_DAS, DEFAULT_ARR = 130, 0                 # milliseconds; ARR 0 slides straight to the wall
+OLD_DEFAULT_DAS, OLD_DEFAULT_ARR = 160, 33        # defaults before 1.2.1
+INPUT_REV = 2
 ENTER_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
@@ -47,6 +49,11 @@ def load_settings():
     data["controls"] = _valid_controls(data.get("controls"))
     data["das"] = _clamp_int(data.get("das"), 50, 300, DEFAULT_DAS)
     data["arr"] = _clamp_int(data.get("arr"), 0, 100, DEFAULT_ARR)
+    if data.get("input_rev") != INPUT_REV:
+        # move players who never changed the old, slower auto-repeat to the new defaults
+        if (data["das"], data["arr"]) == (OLD_DEFAULT_DAS, OLD_DEFAULT_ARR):
+            data["das"], data["arr"] = DEFAULT_DAS, DEFAULT_ARR
+        data["input_rev"] = INPUT_REV
     return data
 
 

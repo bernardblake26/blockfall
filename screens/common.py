@@ -1,4 +1,6 @@
 """Shared pieces for all screens: base Scene, key Controller, player view and page chrome."""
+import math
+
 import pygame
 
 import fx
@@ -87,6 +89,51 @@ class Controller:
         g.update(dt, soft=self.soft)
 
 
+class PieceGlide:
+    """Draws the falling piece sliding smoothly between cells instead of jumping.
+
+    Only the picture moves: the game itself always works on whole cells. When the piece shifts,
+    the gap between where it was drawn and where it now is becomes a pixel offset that shrinks
+    to zero within a few frames. New pieces, holds and big drops snap into place.
+    """
+    TAU = 0.028           # seconds for the remaining offset to shrink to about a third
+
+    def __init__(self, cell):
+        self.cell = cell
+        self.dt = 0.0
+        self.prev = None          # (kind, shape, min_x, min_y) last drawn
+        self.ox = 0.0
+        self.oy = 0.0
+
+    def offset(self, cells, kind):
+        dt, self.dt = self.dt, 0.0
+        decay = math.exp(-dt / self.TAU) if dt > 0 else 1.0
+        self.ox *= decay
+        self.oy *= decay
+        if not cells or not kind:
+            self.prev = None
+            self.ox = self.oy = 0.0
+            return 0, 0
+        mx = min(x for x, _ in cells)
+        my = min(y for _, y in cells)
+        shape = frozenset((x - mx, y - my) for x, y in cells)
+        prev, self.prev = self.prev, (kind, shape, mx, my)
+        if prev is None or prev[0] != kind:
+            self.ox = self.oy = 0.0           # new or held piece
+        else:
+            dx, dy = mx - prev[2], my - prev[3]
+            if dy < 0 or dy > 2 or abs(dx) > G.COLS:
+                self.ox = self.oy = 0.0       # respawned or dropped far: snap
+            elif prev[1] == shape:
+                self.ox -= dx * self.cell     # a plain shift: glide across it
+                self.oy -= dy * self.cell
+        if abs(self.ox) < 0.5:
+            self.ox = 0.0
+        if abs(self.oy) < 0.5:
+            self.oy = 0.0
+        return int(round(self.ox)), int(round(self.oy))
+
+
 class PlayerView:
     """A game plus everything needed to present it: effects, popups and a counting score."""
 
@@ -96,6 +143,7 @@ class PlayerView:
         self.popups = fx.Popups()
         self.score = fx.Counter()
         self.danger = 0.0
+        self.glide = PieceGlide(cell)
 
     def consume(self, g, snd, sounds=True):
         """Turns the game's events into sounds and effects."""
@@ -138,6 +186,7 @@ class PlayerView:
         g.events.clear()
 
     def update(self, dt, board):
+        self.glide.dt += dt
         self.fx.update(dt)
         self.popups.update(dt)
         target = ui.danger_level(board)
@@ -150,7 +199,11 @@ class PlayerView:
         ui.draw_board(surf, ox, oy, self.cell, board, (), None, (), dim=dim, danger=danger)
         self.fx.draw_under(surf, ox, oy)
         if piece_kind:
-            ui.draw_board_piece(surf, ox, oy, self.cell, piece_cells, piece_kind, ghost, dim)
+            gx, gy = self.glide.offset(piece_cells, piece_kind)
+            ui.draw_board_piece(surf, ox + gx, oy, self.cell, (), piece_kind, ghost, dim)
+            ui.draw_board_piece(surf, ox + gx, oy + gy, self.cell, piece_cells, piece_kind, (), dim)
+        else:
+            self.glide.offset((), None)
         self.fx.draw_over(surf, ox, oy)
         self.popups.draw(surf, ox + G.COLS * self.cell // 2, oy + int(G.VISIBLE_ROWS * self.cell * 0.32))
 

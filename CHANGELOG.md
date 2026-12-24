@@ -3,6 +3,11 @@
 Each release adds a section here. The game shows the new sections after it updates,
 and the release workflow uses the section as the GitHub Release notes.
 
+## 1.2.1 - 2026-12-24
+- Improved: pieces now glide smoothly from cell to cell instead of jumping, including your opponent's pieces in battle.
+- Improved: the game syncs to your monitor's refresh rate, so movement is even and the picture never tears.
+- Improved: holding Left or Right now slides the piece to the wall after a short delay (130 ms). If you never changed the auto-repeat settings, you get the new values automatically. You can still tune them in Controls.
+
 ## 1.2.0 - 2026-12-23
 - New: a neon synthwave look, with a sunset sky, a scrolling neon grid, glowing blocks and new arcade fonts.
 - New: the main menu is now an arcade attract screen, with two computer players and your hi-score on show.

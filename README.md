@@ -51,8 +51,8 @@ Every game key can be changed under **Controls** in the main menu. Each action t
 - To rebind, click a slot (or select it and press Enter), then press the new key.
 - To clear a slot, press Delete or right-click it.
 - If the key was already used by another action, it moves to the new one.
-- **Auto-repeat delay** sets how long you hold a key before the piece starts sliding.
-- **Auto-repeat speed** sets how fast it slides; 0 ms slides it straight to the wall.
+- **Auto-repeat delay** sets how long you hold a key before the piece starts sliding (default 130 ms).
+- **Auto-repeat speed** sets how fast it slides; 0 ms (the default) slides it straight to the wall.
 
 Your settings are saved right away.
 

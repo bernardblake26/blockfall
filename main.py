@@ -1,5 +1,6 @@
 """Blockfall: a falling-block puzzle game with single-player and LAN battle modes."""
 import sys
+import time
 
 import pygame
 
@@ -14,6 +15,7 @@ from ui import H, TITLE_H, W, text
 from version import __version__
 
 FADE_TIME = 0.22
+FPS_CAP = 240
 
 
 class TitleBar:
@@ -156,7 +158,11 @@ class App:
         pygame.init()
         pygame.display.set_caption("Blockfall")
         pygame.display.set_icon(ui.draw_logo(64))
-        self.screen = pygame.display.set_mode((W, H), pygame.SCALED | pygame.NOFRAME)
+        try:
+            # vsync paces frames to the monitor, so movement is even and never tears
+            self.screen = pygame.display.set_mode((W, H), pygame.SCALED | pygame.NOFRAME, vsync=1)
+        except pygame.error:
+            self.screen = pygame.display.set_mode((W, H), pygame.SCALED | pygame.NOFRAME)
         pygame.key.start_text_input()
         self.clock = pygame.time.Clock()
         settings_existed = settings.SETTINGS_PATH.exists()
@@ -247,8 +253,12 @@ class App:
         self.titlebar.draw(self.screen)
 
     def run(self):
+        last = time.perf_counter()
         while True:
-            dt = min(self.clock.tick(120) / 1000.0, 0.1)
+            self.clock.tick(FPS_CAP)   # only a safety cap: vsync normally sets the pace
+            now = time.perf_counter()
+            dt = min(now - last, 0.1)
+            last = now
             for e in pygame.event.get():
                 if e.type == pygame.QUIT:
                     self.quit()
