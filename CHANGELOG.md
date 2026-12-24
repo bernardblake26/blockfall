@@ -3,6 +3,14 @@
 Each release adds a section here. The game shows the new sections after it updates,
 and the release workflow uses the section as the GitHub Release notes.
 
+## 1.1.0 - 2026-12-23
+- New: a completely redesigned interface, with a new typeface, layered cards, soft shadows and smooth transitions between screens.
+- New: the main menu shows a live demo game played by a small AI.
+- New: line clears, hard drops and incoming garbage now have animated effects, and big clears show a popup.
+- New: the controls screen has sliders for auto-repeat speed that you can drag with the mouse.
+- Improved: battle screens show both players' stats, the round score and a clearer countdown.
+- Improved: the pause, game-over and match-result screens blur the board behind them.
+
 ## 1.0.2 - 2026-12-23
 - Fixed: the game no longer offers an update while its installer is still being uploaded to GitHub.
 - Improved: downloaded updates are checked against GitHub's SHA-256 checksum before installing.

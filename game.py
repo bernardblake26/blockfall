@@ -238,7 +238,7 @@ class Game:
         if d:
             self.last_rotated = False
         self.score += 2 * d
-        self.events.append(("harddrop", d))
+        self.events.append(("harddrop", {"distance": d, "cells": p.cells(), "kind": p.kind}))
         self._lock()
 
     def do_hold(self):
@@ -324,6 +324,7 @@ class Game:
             return
 
         full_rows = [y for y in range(ROWS) if all(self.board[y])]
+        cleared_cells = {y: list(self.board[y]) for y in full_rows}
         n = len(full_rows)
         if n:
             self.board = [row for row in self.board if not all(row)]
@@ -366,14 +367,14 @@ class Game:
                     self.level = new_level
                     self.events.append(("levelup", new_level))
             self.events.append(("clear", {
-                "lines": n, "rows": full_rows, "tspin": tspin,
+                "lines": n, "rows": full_rows, "cells": cleared_cells, "tspin": tspin,
                 "text": text, "attack": attack, "perfect": perfect,
             }))
         else:
             self.combo = -1
             if tspin == "full":
                 self.score += SCORE_TSPIN[0] * lvl
-                self.events.append(("clear", {"lines": 0, "rows": [], "tspin": tspin,
+                self.events.append(("clear", {"lines": 0, "rows": [], "cells": {}, "tspin": tspin,
                                               "text": ["T-SPIN"], "attack": 0, "perfect": False}))
             elif tspin == "mini":
                 self.score += SCORE_MINI[0] * lvl
