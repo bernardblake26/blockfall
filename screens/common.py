@@ -155,16 +155,23 @@ class PlayerView:
         self.popups.draw(surf, ox + G.COLS * self.cell // 2, oy + int(G.VISIBLE_ROWS * self.cell * 0.32))
 
 
-def page_header(surf, eyebrow, title, subtitle=None, y=58):
-    ui.label(surf, eyebrow, (W // 2, y), ui.ACCENT, "center")
-    text(surf, title, 38, (W // 2, y + 16), ui.TEXT, "midtop", "black")
+def draw_backdrop(surf, app, style="page"):
+    """Sunset sky, hills and the scrolling neon grid. style: menu, page or game."""
+    surf.blit(ui.make_background(style), (0, 0))
+    app.ambient.draw(surf, style)
+
+
+def page_header(surf, eyebrow, title, subtitle=None, y=50):
+    ui.label(surf, eyebrow, (W // 2, y), ui.CYAN, "center", size=13)
+    ui.neon_text(surf, title.upper(), 34, (W // 2, y + 22), ui.PINK, "midtop", "black", 2.0,
+                 top=(255, 236, 140), core=(255, 120, 200))
     if subtitle:
-        text(surf, subtitle, 15, (W // 2, y + 66), ui.TEXT_2, "midtop")
+        text(surf, subtitle, 16, (W // 2, y + 72), ui.TEXT_2, "midtop", "medium")
 
 
 class BackButton:
     def __init__(self):
-        self.rect = pygame.Rect(32, 52, 104, 34)
+        self.rect = pygame.Rect(32, 48, 112, 36)
         self.hot = False
 
     def handle(self, e):
@@ -175,16 +182,16 @@ class BackButton:
         return False
 
     def draw(self, surf):
-        ui.card(surf, self.rect, 17, shadow=False, alpha=200 if self.hot else 140, border=50 if self.hot else 26)
-        c = ui.TEXT if self.hot else ui.TEXT_2
+        ui.button(surf, self.rect, "", self.hot)
+        c = ui.CYAN if self.hot else ui.TEXT_2
         cx, cy = self.rect.x + 22, self.rect.centery
         pygame.draw.lines(surf, c, False, [(cx + 4, cy - 6), (cx - 2, cy), (cx + 4, cy + 6)], 2)
-        text(surf, "Back", 14, (cx + 14, cy), c, "midleft", "semibold")
+        text(surf, "BACK", 14, (cx + 16, cy), c, "midleft", "display", tracking=2)
         ui.keycap(surf, "Esc", (self.rect.right + 10, cy))
 
 
-def modal(surf, title, title_colors, lines=(), hints=(), width=520, rect=None, extra=None):
-    """Frosted overlay with a centered card.
+def modal(surf, title, title_colors, lines=(), hints=(), width=540, rect=None, extra=None):
+    """Blurred overlay with a centred neon panel.
 
     lines: (text, size, color, weight) rows under the title; extra(surf, card_rect, y) may draw more.
     """
@@ -192,18 +199,18 @@ def modal(surf, title, title_colors, lines=(), hints=(), width=520, rect=None, e
     ui.frost(surf, area)
     body_h = sum(size + 12 for _, size, _, _ in lines)
     extra_h = extra(None, None, 0) if extra else 0
-    h = 64 + 56 + body_h + extra_h + (52 if hints else 0)
+    h = 64 + 56 + body_h + extra_h + (56 if hints else 0)
     cr = pygame.Rect(0, 0, min(width, area.width - 24), h)
     cr.center = area.center
-    ui.card(surf, cr, 22, glow=title_colors[0])
-    img = ui.gradient_text(title, 46, title_colors[0], title_colors[1], "black", 0.5)
-    surf.blit(img, img.get_rect(midtop=(cr.centerx, cr.y + 30)))
-    y = cr.y + 30 + img.get_height() + 18
+    ui.card(surf, cr, 22, glow=title_colors[1], alpha=236)
+    r = ui.neon_text(surf, title.upper(), 40, (cr.centerx, cr.y + 30), title_colors[1], "midtop", "black", 2.0,
+                     top=ui.shade(title_colors[0], 1.3), core=ui.shade(title_colors[1], 1.25))
+    y = r.bottom + 18
     for s, size, color, weight in lines:
         text(surf, s, size, (cr.centerx, y), color, "midtop", weight)
         y += size + 12
     if extra:
         y += extra(surf, cr, y)
     if hints:
-        ui.hint_bar(surf, hints, (cr.centerx, cr.bottom - 30))
+        ui.hint_bar(surf, hints, (cr.centerx, cr.bottom - 32))
     return cr

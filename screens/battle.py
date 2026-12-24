@@ -6,16 +6,19 @@ import pygame
 
 import game as G
 import ui
-from screens.common import PlayerView, Scene, modal
+from screens.common import PlayerView, Scene, draw_backdrop, modal
 from settings import ENTER_KEYS
 from ui import H, W, text
 
 CELL = 30
-BX, BY = 228, 86
-HOLD_X, SIDE_W = 40, 164
-NEXT_X, NEXT_W = BX + G.COLS * CELL + 18, 130
-OCELL = 24
-OX, OY = 880, 150
+BY = 94
+HOLD_X, SIDE_W = 36, 156
+BX = HOLD_X + SIDE_W + 34
+NEXT_X, NEXT_W = BX + G.COLS * CELL + 16, 116
+OCELL = 26
+OX, OY = W - 36 - G.COLS * OCELL, BY
+OSIDE_W = 88
+OSIDE_X = OX - 22 - OSIDE_W
 EMPTY = G.RemoteState().board
 
 
@@ -205,121 +208,123 @@ class BattleScene(Scene):
 
     # ---------------------------------------------------------------- draw
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
+        draw_backdrop(surf, self.app, "game")
         g = self.g
         pulse = 0.5 + 0.5 * math.sin(self.t * 6)
-        name = self.app.settings["name"]
+        self.draw_vs_bar(surf)
 
         # ---- you
-        ui.avatar(surf, name, (HOLD_X + 16, 56), 15)
-        text(surf, name, 17, (HOLD_X + 40, 56), ui.TEXT, "midleft", "semibold")
         if g:
             ui.draw_hold(surf, HOLD_X, BY, SIDE_W, g.hold, 22, g.hold_used)
             ui.draw_garbage_meter(surf, BX - 20, BY, CELL, g.pending_total)
             p = g.current
             self.view.draw(surf, BX, BY, g.board, p.cells() if p else (), p.kind if p else None,
                            g.ghost_cells(), dim=g.over, pulse=pulse)
-            ui.draw_queue(surf, NEXT_X, BY, NEXT_W, g.queue, 20)
+            ui.draw_queue(surf, NEXT_X, BY, NEXT_W, g.queue, 19)
             self.draw_stats(surf, g)
         else:
             ui.draw_hold(surf, HOLD_X, BY, SIDE_W, None, 22)
             ui.draw_garbage_meter(surf, BX - 20, BY, CELL, 0)
             self.view.draw(surf, BX, BY, EMPTY)
-            ui.draw_queue(surf, NEXT_X, BY, NEXT_W, [], 20)
+            ui.draw_queue(surf, NEXT_X, BY, NEXT_W, [], 19)
 
         # ---- opponent
         r = self.remote
-        ui.avatar(surf, self.opp_name, (OX + 15, OY - 56), 15, ui.ACCENT_2)
-        text(surf, self.opp_name, 17, (OX + 38, OY - 56), ui.TEXT, "midleft", "semibold")
-        ui.draw_garbage_meter(surf, OX - 18, OY, OCELL, r.garbage, 7)
+        ui.draw_garbage_meter(surf, OX - 16, OY, OCELL, r.garbage, 7)
         self.opp_view.draw(surf, OX, OY, r.board, r.piece_cells(), r.piece[0] if r.piece else None,
                            dim=r.over)
-        nx = OX + G.COLS * OCELL + 12
-        ui.card(surf, (nx, OY, 62, 150), 12)
-        ui.label(surf, "Next", (nx + 31, OY + 10), anchor="midtop", size=9)
+        ui.side_card(surf, OSIDE_X, OY, OSIDE_W, 92, "Hold")
+        ui.draw_mini(surf, r.hold, (OSIDE_X + OSIDE_W // 2, OY + 58), 14)
+        ui.side_card(surf, OSIDE_X, OY + 104, OSIDE_W, 196, "Next")
         for i, k in enumerate(r.queue[:3]):
-            ui.draw_mini(surf, k, (nx + 31, OY + 46 + i * 36), 11)
+            ui.draw_mini(surf, k, (OSIDE_X + OSIDE_W // 2, OY + 162 + i * 46), 14 if i == 0 else 12)
         el = max(r.elapsed, 1.0)
-        sr = ui.card(surf, (OX - 6, OY + G.VISIBLE_ROWS * OCELL + 18, G.COLS * OCELL + 12, 58), 14)
+        sr = ui.card(surf, (OX - 4, OY + G.VISIBLE_ROWS * OCELL + 18, G.COLS * OCELL + 8, 64), 14)
         cw = sr.width // 3
         for i, (lab, val) in enumerate([("Score", f"{r.score:,}"), ("Lines", str(r.lines)),
                                         ("APM", f"{r.attack * 60 / el:.1f}")]):
             cx = sr.x + cw * i + cw // 2
-            ui.label(surf, lab, (cx, sr.y + 10), anchor="midtop", size=9)
-            text(surf, val, 16, (cx, sr.y + 26), ui.TEXT, "midtop", "semibold")
+            ui.label(surf, lab, (cx, sr.y + 12), anchor="midtop", size=10)
+            text(surf, val, 17, (cx, sr.y + 30), ui.TEXT, "midtop", "display")
         if r.over:
-            img = ui.gradient_text("K.O.", 60, ui.shade(ui.BAD, 1.3), ui.ACCENT_2, "black", 2)
-            surf.blit(img, img.get_rect(center=(OX + G.COLS * OCELL // 2, OY + G.VISIBLE_ROWS * OCELL // 2)))
+            ui.neon_text(surf, "K.O.", 56, (OX + G.COLS * OCELL // 2, OY + G.VISIBLE_ROWS * OCELL // 2), ui.PINK,
+                         "center", "black", 3.0, top=(255, 255, 255), core=(255, 110, 190))
 
-        self.draw_tally(surf)
+        # the centre gap between the two sides
+        gx = (NEXT_X + NEXT_W + OSIDE_X) // 2
+        ui.neon_text(surf, "VS", 40, (gx, BY + 300), ui.PINK, "center", "black", 2.0,
+                     top=(255, 240, 150), core=(255, 70, 170), strength=0.6 + 0.3 * pulse)
         self.draw_states(surf, g)
 
+    def draw_vs_bar(self, surf):
+        y = 62
+        name = self.app.settings["name"]
+        ui.avatar(surf, name, (HOLD_X + 16, y), 15, ui.CYAN)
+        text(surf, name, 18, (HOLD_X + 42, y), ui.TEXT, "midleft", "semibold")
+        ui.label(surf, "You", (HOLD_X + 44 + ui.text_size(name, 18, "semibold")[0] + 10, y - 6), ui.CYAN, size=10)
+        right = W - 36
+        ui.avatar(surf, self.opp_name, (right - 16, y), 15, ui.PINK)
+        r = text(surf, self.opp_name, 18, (right - 42, y), ui.TEXT, "midright", "semibold")
+        ui.label(surf, "Rival", (r.x - 10, y - 6), ui.PINK, "topright", size=10)
+        cx = W // 2
+        ui.label(surf, f"Round {max(1, self.round)}", (cx, 38), ui.TEXT_2, "midtop", size=10)
+        ui.neon_text(surf, str(self.wins), 30, (cx - 26, y + 6), ui.CYAN, "midright", "black", 0,
+                     core=(200, 250, 255))
+        text(surf, ":", 26, (cx, y + 4), ui.TEXT_2, "center", "black")
+        ui.neon_text(surf, str(self.losses), 30, (cx + 26, y + 6), ui.PINK, "midleft", "black", 0,
+                     core=(255, 200, 230))
+
     def draw_stats(self, surf, g):
-        sy = BY + 126
-        ui.card(surf, (HOLD_X, sy, SIDE_W, 256), 16)
-        x = HOLD_X + 18
+        sy = BY + 130
+        ui.card(surf, (HOLD_X, sy, SIDE_W, 270), 16)
+        x = HOLD_X + 16
         y = ui.stat(surf, x, sy + 16, "Score", f"{self.shown_score:,}", big=True)
-        pygame.draw.line(surf, (44, 50, 80), (x, y - 4), (HOLD_X + SIDE_W - 18, y - 4))
+        pygame.draw.line(surf, (80, 40, 140), (x, y - 4), (HOLD_X + SIDE_W - 16, y - 4))
         el = max(g.elapsed, 1.0)
         grid = [("Lines", str(g.lines)), ("Attack", str(g.attack_sent)),
                 ("APM", f"{g.attack_sent * 60 / el:.1f}"), ("PPS", f"{g.pieces_placed / el:.2f}"),
-                ("Time", ui.fmt_time(g.elapsed)), ("Speed", f"Lv {g.level}")]
+                ("Time", ui.fmt_time(g.elapsed)), ("Level", str(g.level))]
         for i, (lab, val) in enumerate(grid):
             cx = x + (i % 2) * 70
-            cy = y + 6 + (i // 2) * 48
-            ui.label(surf, lab, (cx, cy))
-            text(surf, val, 17, (cx, cy + 16), ui.TEXT, weight="semibold")
-
-    def draw_tally(self, surf):
-        cx = (NEXT_X + NEXT_W + OX - 18) // 2
-        box = pygame.Rect(0, 0, 150, 150)
-        box.center = (cx, 330)
-        ui.card(surf, box, 18, glow=ui.ACCENT if self.state == "playing" else None)
-        ui.label(surf, f"Round {max(1, self.round)}", (cx, box.y + 18), ui.TEXT_3, "midtop")
-        img = ui.gradient_text(f"{self.wins} : {self.losses}", 46, (255, 255, 255), (170, 182, 255), "black", 1)
-        surf.blit(img, img.get_rect(center=(cx, box.y + 82)))
-        text(surf, "YOU", 11, (cx - 30, box.y + 120), ui.ACCENT, "midtop", "bold")
-        text(surf, "OPP", 11, (cx + 30, box.y + 120), ui.ACCENT_2, "midtop", "bold")
+            cy = y + 8 + (i // 2) * 52
+            ui.label(surf, lab, (cx, cy), size=10)
+            text(surf, val, 18, (cx, cy + 17), ui.TEXT, weight="display")
 
     def draw_states(self, surf, g):
         board_rect = pygame.Rect(BX, BY, G.COLS * CELL, G.VISIBLE_ROWS * CELL)
         cx, cy = board_rect.center
         if self.state == "waiting":
             ui.frost(surf, board_rect)
-            text(surf, "Waiting for host", 20, (cx, cy - 10), ui.TEXT, "center", "semibold")
+            ui.neon_text(surf, "WAITING", 22, (cx, cy - 12), ui.CYAN, "center", "black", 2.0)
             for i in range(3):
                 a = 0.5 + 0.5 * math.sin(self.t * 6 - i * 0.8)
                 pygame.draw.circle(surf, ui.mix(ui.TEXT_3, ui.ACCENT, a), (cx + (i - 1) * 14, cy + 22), 4)
         elif self.state == "countdown":
-            ui.frost(surf, board_rect, (6, 7, 14, 110), 5)
+            ui.frost(surf, board_rect, (8, 3, 22, 110), 5)
             n = max(1, math.ceil(self.countdown))
             phase = 1 - (self.countdown - math.floor(self.countdown)) if self.countdown % 1 else 0
             scale = 1.5 - 0.5 * ui.ease_out(phase * 2.2)
-            img = ui.gradient_text(str(n), 120, (255, 255, 255), ui.ACCENT, "black")
-            img = pygame.transform.smoothscale(img, (int(img.get_width() * scale), int(img.get_height() * scale)))
-            img.set_alpha(int(255 * min(1.0, (1 - phase) * 3)))
-            surf.blit(img, img.get_rect(center=(cx, cy - 20)))
-            ui.label(surf, "Get ready", (cx, cy + 60), ui.TEXT_2, "midtop", 12)
+            ui.neon_text(surf, str(n), 120, (cx, cy - 20), ui.PINK, "center", "black",
+                         alpha=int(255 * min(1.0, (1 - phase) * 3)), top=(255, 240, 150), core=(255, 80, 170),
+                         zoom=scale)
+            ui.label(surf, "Get ready", (cx, cy + 64), ui.CYAN, "midtop", 13)
         elif self.state == "playing" and self.go_t < 0.7:
             k = self.go_t / 0.7
-            img = ui.gradient_text("GO!", 96, (255, 255, 255), ui.GOOD, "black")
-            sc = 1 + 0.4 * k
-            img = pygame.transform.smoothscale(img, (int(img.get_width() * sc), int(img.get_height() * sc)))
-            img.set_alpha(int(255 * (1 - k)))
-            surf.blit(img, img.get_rect(center=(cx, cy - 20)))
+            ui.neon_text(surf, "GO!", 90, (cx, cy - 20), ui.CYAN, "center", "black", 2.0,
+                         alpha=int(255 * (1 - k)), top=(255, 255, 255), core=(60, 230, 255), zoom=1 + 0.4 * k)
         elif self.state == "playing" and g and g.over:
             ui.frost(surf, board_rect)
-            text(surf, "Topped out", 24, (cx, cy - 12), ui.BAD, "center", "display")
+            ui.neon_text(surf, "TOPPED OUT", 24, (cx, cy - 12), ui.BAD, "center", "black", 2.0)
             text(surf, "Waiting for the result", 13, (cx, cy + 18), ui.TEXT_2, "center")
 
         if self.disconnected:
-            modal(surf, "Disconnected", (ui.shade(ui.BAD, 1.3), ui.ACCENT_2),
+            modal(surf, "Disconnected", (ui.GOLD, ui.BAD),
                   [(f"{self.opp_name} left the match.", 15, ui.TEXT_2, "regular"),
                    (f"Final score  {self.wins} : {self.losses}", 18, ui.TEXT, "semibold")],
                   [(["Enter"], "Back to menu")])
         elif self.state == "result" and self.result_t > 0.3:
             won = self.result == "win"
-            colors = (ui.shade(ui.GOLD, 1.25), ui.GOOD) if won else (ui.shade(ui.BAD, 1.3), ui.ACCENT_2)
+            colors = (ui.shade(ui.GOLD, 1.25), ui.CYAN) if won else (ui.GOLD, ui.PINK)
             modal(surf, "Victory" if won else "Defeat", colors,
                   [(f"{self.wins} : {self.losses}", 34, ui.TEXT, "display"), ("match score", 12, ui.TEXT_3, "medium")],
                   [(["Enter"], "Rematch"), (["Esc"], "Leave (press twice)")],
@@ -329,16 +334,16 @@ class BattleScene(Scene):
             tw = ui.text_size(msg, 14, "semibold")[0]
             pr = pygame.Rect(0, 0, tw + 36, 36)
             pr.midbottom = (W // 2, H - 16)
-            ui.card(surf, pr, 18, alpha=235, border=60)
+            ui.card(surf, pr, 12, alpha=235, border=60, edge=ui.GOLD)
             text(surf, msg, 14, pr.center, ui.GOLD, "center", "semibold")
 
     def ready_rows(self, surf, cr, y):
         if surf is None:
             return 104
-        rows = [(self.app.settings["name"], self.ready_self, ui.ACCENT), (self.opp_name, self.ready_opp, ui.ACCENT_2)]
+        rows = [(self.app.settings["name"], self.ready_self, ui.CYAN), (self.opp_name, self.ready_opp, ui.PINK)]
         for i, (nm, ready, color) in enumerate(rows):
             r = pygame.Rect(cr.x + 40, y + i * 46, cr.width - 80, 40)
-            ui.pill(surf, r, (255, 255, 255), 10, 30, radius=12)
+            ui.pill(surf, r, color, 18, 90)
             ui.avatar(surf, nm, (r.x + 22, r.centery), 13, color)
             text(surf, nm, 15, (r.x + 44, r.centery), ui.TEXT, "midleft", "semibold")
             if ready:

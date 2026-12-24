@@ -5,7 +5,7 @@ import pygame
 
 import net
 import ui
-from screens.common import BackButton, Scene, page_header
+from screens.common import BackButton, Scene, draw_backdrop, page_header
 from settings import ENTER_KEYS
 from ui import H, W, text
 
@@ -51,7 +51,6 @@ class HostScene(Scene):
 
     def update(self, dt):
         self.t += dt
-        self.app.ambient.update(dt)
         if not self.host:
             return
         if self.cand is None:
@@ -93,8 +92,7 @@ class HostScene(Scene):
                 self.cand.close()
 
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
-        self.app.ambient.draw(surf)
+        draw_backdrop(surf, self.app, "page")
         page_header(surf, "LAN battle", "Host a Game", "Your opponent will find this game under Join LAN Battle.")
         self.back.draw(surf)
         box = ui.card(surf, (W // 2 - 320, 160, 640, 420), 22)
@@ -234,7 +232,6 @@ class JoinScene(Scene):
 
     def update(self, dt):
         self.t += dt
-        self.app.ambient.update(dt)
         if self.browser:
             self.hosts = self.browser.list()
             if self.hosts:
@@ -280,8 +277,7 @@ class JoinScene(Scene):
                 self.conn.close()
 
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
-        self.app.ambient.draw(surf)
+        draw_backdrop(surf, self.app, "page")
         page_header(surf, "LAN battle", "Join a Game", "Games on your network appear here automatically.")
         self.back.draw(surf)
         box = ui.card(surf, (W // 2 - 340, 156, 680, 300), 22)

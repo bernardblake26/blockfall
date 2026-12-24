@@ -4,7 +4,7 @@ import pygame
 import changelog
 import ui
 import updater
-from screens.common import BackButton, Scene, page_header
+from screens.common import BackButton, Scene, draw_backdrop, page_header
 from settings import ENTER_KEYS
 from ui import H, W, text
 from version import __version__
@@ -59,12 +59,10 @@ class WhatsNewScene(Scene):
 
     def update(self, dt):
         self.t += dt
-        self.app.ambient.update(dt)
         self.scroll += (self.scroll_target - self.scroll) * min(1.0, dt * 14)
 
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
-        self.app.ambient.draw(surf)
+        draw_backdrop(surf, self.app, "page")
         if self.updated:
             page_header(surf, "Update installed", "What's New",
                         f"Blockfall has been updated to version {__version__}.")

@@ -3,6 +3,14 @@
 Each release adds a section here. The game shows the new sections after it updates,
 and the release workflow uses the section as the GitHub Release notes.
 
+## 1.2.0 - 2026-12-23
+- New: a neon synthwave look, with a sunset sky, a scrolling neon grid, glowing blocks and new arcade fonts.
+- New: the main menu is now an arcade attract screen, with two computer players and your hi-score on show.
+- New: the app icon has been redrawn to match.
+- Improved: battle layout. Both boards line up, the round score sits in a VS bar at the top, and your opponent's hold and next pieces are shown.
+- Improved: bigger text and a larger board in single player. Stats are grouped more tightly beside the board.
+- Fixed: line-clear text no longer overlaps when you clear lines quickly.
+
 ## 1.1.0 - 2026-12-23
 - New: a completely redesigned interface, with a new typeface, layered cards, soft shadows and smooth transitions between screens.
 - New: the main menu shows a live demo game played by a small AI.

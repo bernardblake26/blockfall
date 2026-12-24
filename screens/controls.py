@@ -4,7 +4,7 @@ import math
 import pygame
 
 import ui
-from screens.common import BackButton, Scene, page_header
+from screens.common import BackButton, Scene, draw_backdrop, page_header
 from settings import (ACTIONS, DEFAULT_ARR, DEFAULT_CONTROLS, DEFAULT_DAS, ENTER_KEYS, RESERVED_KEYS,
                       key_label)
 from ui import H, W, text
@@ -181,12 +181,10 @@ class ControlsScene(Scene):
 
     def update(self, dt):
         self.t += dt
-        self.app.ambient.update(dt)
 
     # ---------------------------------------------------------------- draw
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
-        self.app.ambient.draw(surf)
+        draw_backdrop(surf, self.app, "page")
         page_header(surf, "Settings", "Controls", "Click a slot, then press the key you want. Changes save instantly.")
         self.back.draw(surf)
         box = ui.card(surf, (W // 2 - 430, 150, 860, 506), 22)

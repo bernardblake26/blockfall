@@ -88,14 +88,14 @@ the next time you place a piece without clearing a line. Gravity speeds up every
 |---|---|
 | `game.py` | Game rules: pieces, rotation and wall kicks, scoring, garbage. No pygame dependency |
 | `net.py` | LAN networking: JSON lines over TCP, UDP broadcast discovery |
-| `ui.py` | Design system: colours, fonts, cards, buttons, keycaps, board and piece drawing |
-| `fx.py` | Motion: drop trails, line-clear beams, particles, screen shake, score popups |
-| `bot.py` | The small AI that plays the demo board on the main menu |
+| `ui.py` | Neon synthwave design system: colours, fonts, panels, glowing text, buttons, blocks, backdrop |
+| `fx.py` | Motion: scrolling neon grid, drop trails, line-clear beams, particles, shake, popups |
+| `bot.py` | The small AI that plays the two demo boards on the main menu |
 | `settings.py` | Saved settings and key bindings (`~/.blockfall.json`) |
 | `sound.py` | Sound effects generated in code, so there are no sound files |
 | `main.py` | Window, custom title bar, scene switching and crossfades |
 | `screens/` | One file per screen: menu, controls, single player, LAN lobby, battle, What's new |
-| `assets/fonts/` | Inter typeface (SIL Open Font License, see `OFL-LICENSE.txt`) |
+| `assets/fonts/` | Orbitron and Exo 2 typefaces (SIL Open Font License, see the `OFL-*.txt` files) |
 | `updater.py` | Auto-update from GitHub Releases |
 | `version.py` | The app version (single source of truth) |
 | `changelog.py`, `CHANGELOG.md` | Update log shown in the game and used for release notes |

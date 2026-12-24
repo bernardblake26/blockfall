@@ -115,9 +115,9 @@ class BoardFX:
         for y, t, strength in self.beams:
             k = 1 - t / 0.35
             grow = int(c * 0.6 * (1 - k))
-            v = 150 * k * k
+            v = 125 * k * k
             beam = pygame.Surface((w + 16, c + grow * 2))
-            beam.fill((int(v * 0.8), int(v * 0.88), int(v)))
+            beam.fill((int(v), int(v * 0.55), int(v * 0.9)))
             surf.blit(beam, (ox - 8, oy + y - grow), special_flags=pygame.BLEND_RGB_ADD)
         for cells, t in self.locks:
             a = int(90 * (1 - t / 0.18))
@@ -155,7 +155,7 @@ class Popups:
 
     def add(self, lines, color=ui.GOLD):
         self.items.append([list(lines), 0.0, color])
-        self.items = self.items[-2:]
+        self.items = self.items[-1:]
 
     def update(self, dt):
         for it in self.items:
@@ -171,24 +171,15 @@ class Popups:
             chips = [l for l in lines if l not in main]
             yy = y - rise
             for line in main:
-                img = ui.gradient_text(line, 30, ui.shade(color, 1.25), color, "black", 0.5)
-                if pop != 1:
-                    img = pygame.transform.smoothscale(
-                        img, (max(1, int(img.get_width() * pop)), max(1, int(img.get_height() * pop))))
-                img = img.copy()
-                img.set_alpha(alpha)
-                shadow = ui.render_text(line, 30, (0, 0, 0), "black", 0.5).copy()
-                shadow.set_alpha(alpha // 2)
-                r = img.get_rect(center=(cx, yy))
-                surf.blit(shadow, r.move(0, 3))
-                surf.blit(img, r)
-                yy += 34
+                ui.neon_text(surf, line, 28, (cx, yy), color, "center", "black", 1.0, alpha,
+                             core=ui.shade(color, 1.55), strength=1.0, zoom=max(0.05, pop))
+                yy += 36
             if chips:
-                widths = [ui.text_size(c, 11, "bold", 1.2)[0] + 16 for c in chips]
+                widths = [ui.text_size(c, 11, "display", 1.6)[0] + 18 for c in chips]
                 x = cx - (sum(widths) + 6 * (len(chips) - 1)) // 2
                 for c, w in zip(chips, widths):
                     col = ui.GOOD if c == "PERFECT CLEAR" else (ui.ACCENT if c.startswith("COMBO") else ui.GOLD)
-                    tmp = pygame.Surface((w + 4, 28), pygame.SRCALPHA)
+                    tmp = pygame.Surface((w + 4, 32), pygame.SRCALPHA)
                     ui.badge(tmp, c, (2, 2), col)
                     tmp.set_alpha(alpha)
                     surf.blit(tmp, (x - 2, yy - 4))
@@ -209,25 +200,47 @@ class Flashes:
 
 
 class Ambient:
-    """Slow, soft falling pieces for menu backgrounds."""
+    """The moving part of the backdrop: a neon grid floor scrolling toward the viewer."""
 
-    def __init__(self, n=10):
-        self.items = [self._new(random.uniform(-ui.H, ui.H)) for _ in range(n)]
-
-    def _new(self, y=None):
-        return {"k": random.choice(G.KINDS), "x": random.uniform(-40, ui.W), "y": -140 if y is None else y,
-                "v": random.uniform(14, 40), "r": random.randrange(4), "c": random.choice([16, 20, 24]),
-                "a": random.randint(14, 32)}
+    def __init__(self):
+        self.t = 0.0
+        self._layers = {}
 
     def update(self, dt):
-        for i, it in enumerate(self.items):
-            it["y"] += it["v"] * dt
-            if it["y"] > ui.H + 60:
-                self.items[i] = self._new()
+        self.t += dt
 
-    def draw(self, surf):
-        for it in self.items:
-            spr = ui.block_sprite(ui.PIECE_COLORS[it["k"]], it["c"]).copy()
-            spr.set_alpha(it["a"])
-            for cx, cy in G.SHAPES[it["k"]][it["r"]]:
-                surf.blit(spr, (it["x"] + cx * it["c"], it["y"] + cy * it["c"]))
+    def _layer(self, fh):
+        v = self._layers.get(fh)
+        if v is None:
+            fade = ui.vertical_gradient((ui.W, fh), (40, 40, 40), (255, 255, 255))
+            v = (pygame.Surface((ui.W, fh)), fade)
+            self._layers[fh] = v
+        return v
+
+    def draw(self, surf, style="menu"):
+        cfg = ui.BACKDROPS[style]
+        hz = cfg["horizon"]
+        fh = ui.H - hz
+        if fh <= 0:
+            return
+        k = 1.0 - cfg["dim"] * 0.9
+        layer, fade = self._layer(fh)
+        layer.fill((0, 0, 0))
+        line = (255, 40, 190)
+        cx = ui.W / 2
+        soft, bright = ui.scale(line, 0.28 * k), ui.scale(line, 0.85 * k)
+        for i in range(-16, 17):
+            top, bottom = (cx + i * 16, 0), (cx + i * 130, fh)
+            pygame.draw.line(layer, soft, top, bottom, 4)
+            pygame.draw.line(layer, bright, top, bottom, 1)
+        phase = (self.t * 0.55) % 1.0
+        for n in range(18):
+            z = n + 1 - phase
+            y = int(fh * 1.4 / (z + 0.4))
+            if y >= fh + 4:
+                continue
+            w = 2 if y > fh * 0.45 else 1
+            pygame.draw.line(layer, soft, (0, y), (ui.W, y), w + 3)
+            pygame.draw.line(layer, bright, (0, y), (ui.W, y), w)
+        layer.blit(fade, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        surf.blit(layer, (0, hz + 1), special_flags=pygame.BLEND_RGB_ADD)

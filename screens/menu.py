@@ -7,15 +7,19 @@ import bot
 import game as G
 import ui
 import updater
-from screens.common import PlayerView, Scene
+from screens.common import PlayerView, Scene, draw_backdrop
 from settings import ENTER_KEYS
 from ui import H, W, text
 from version import __version__
 
-LEFT = 88
-ROW_H = 56
-LIST_Y = 216
-ROW_W = 480
+PANEL = pygame.Rect(372, 398, 456, 286)
+LEFT = PANEL.x + 14
+ROW_W = PANEL.width - 28
+ROW_H = 34
+LIST_Y = PANEL.y + 7
+DEMO_CELL = 20
+DEMO_Y = 168
+DEMO_X = (88, W - 88 - 10 * DEMO_CELL)
 
 
 class MenuScene(Scene):
@@ -32,9 +36,9 @@ class MenuScene(Scene):
         self.version_hover = False
         self.t = 0.0
         self.sel_y = float(LIST_Y)
-        if not hasattr(app, "demo"):
-            app.demo = bot.DemoBot()
-            app.demo_view = PlayerView(22)
+        if not hasattr(app, "demos"):
+            app.demos = [bot.DemoBot(), bot.DemoBot()]
+            app.demo_views = [PlayerView(DEMO_CELL), PlayerView(DEMO_CELL)]
 
     @property
     def text_entry(self):
@@ -164,7 +168,7 @@ class MenuScene(Scene):
                 if r.collidepoint(e.pos):
                     self.sel = i
                     if items[i][0] == "level":
-                        self.change_level(-1 if e.pos[0] < r.right - 70 else 1)
+                        self.change_level(-1 if e.pos[0] < r.right - 60 else 1)
                     else:
                         self.activate(items[i][0])
                     break
@@ -172,13 +176,12 @@ class MenuScene(Scene):
     # ---------------------------------------------------------------- update
     def update(self, dt):
         self.t += dt
-        self.app.ambient.update(dt)
         target = LIST_Y + self.sel * ROW_H
         self.sel_y += (target - self.sel_y) * min(1.0, dt * 16)
-        demo = self.app.demo
-        demo.update(dt)
-        self.app.demo_view.consume(demo.g, None, sounds=False)
-        self.app.demo_view.update(dt, demo.g.board)
+        for demo, view in zip(self.app.demos, self.app.demo_views):
+            demo.update(dt)
+            view.consume(demo.g, None, sounds=False)
+            view.update(dt, demo.g.board)
 
         u = self.app.updater
         if self.awaiting_check and u.state != "checking":
@@ -195,131 +198,130 @@ class MenuScene(Scene):
 
     # ---------------------------------------------------------------- draw
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
-        self.app.ambient.draw(surf)
+        draw_backdrop(surf, self.app, "menu")
+        self.draw_demos(surf)
         self.draw_brand(surf)
         self.draw_list(surf)
-        self.draw_demo(surf)
         self.draw_footer(surf)
 
     def draw_brand(self, surf):
-        k = ui.ease_out(self.t / 0.6)
-        y = 78 - int((1 - k) * 12)
-        surf.blit(self.app.logo48, (LEFT, y + 6))
-        word = ui.gradient_text("BLOCKFALL", 52, (255, 255, 255), (170, 182, 255), "black", 2.0)
-        word = word.copy()
-        word.set_alpha(int(255 * k))
-        surf.blit(word, (LEFT + 64, y))
-        text(surf, "Stack, clear and outplay your friends over LAN.", 16, (LEFT + 2, y + 76), ui.TEXT_2,
-             alpha=int(255 * k))
+        k = ui.ease_out(self.t / 0.7)
+        best = self.app.settings["best"]
+        ui.label(surf, "Hi-score", (W // 2, 50), ui.PINK, "center", size=12)
+        ui.neon_text(surf, f"{best:07d}", 22, (W // 2, 66), ui.GOLD, "midtop", "display", 3.0,
+                     core=(255, 240, 180), strength=0.7)
+        cy = 252 - int((1 - k) * 18)
+        word = "BLOCKFALL"
+        outline = ui.render_text(word, 72, (26, 4, 40), "black", 4.0)
+        r = outline.get_rect(center=(W // 2, cy))
+        for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 4), (-2, -2), (2, 2), (-2, 3), (2, -2), (0, 6)):
+            surf.blit(outline, r.move(dx, dy))
+        ui.neon_text(surf, word, 72, (W // 2, cy), ui.PINK, "center", "black", 4.0, int(255 * k),
+                     top=(255, 255, 255), core=(64, 222, 255), strength=1.0, spread=22)
+        items = self.items()
         if self.message:
-            ui.pill(surf, (LEFT, y + 104, ui.text_size(self.message, 13, "semibold")[0] + 24, 24),
-                    self.message_color, 30, 80)
-            text(surf, self.message, 13, (LEFT + 12, y + 116), ui.shade(self.message_color, 1.2), "midleft",
-                 "semibold")
+            msg, color = self.message, self.message_color
+        else:
+            msg, color = items[self.sel][2], ui.CYAN
+        ui.neon_text(surf, msg.upper(), 13, (W // 2, 374), color, "center", "display", 2.0,
+                     core=ui.shade(color, 1.4), strength=0.6, spread=6)
 
     def draw_list(self, surf):
         items = self.items()
         self.rects = []
-        sel_rect = pygame.Rect(LEFT - 14, int(self.sel_y) - 4, ROW_W + 28, ROW_H - 4)
-        ui.card(surf, sel_rect, 14, shadow=True, alpha=200, border=40, glow=ui.ACCENT)
-        bar = pygame.Rect(sel_rect.x + 6, sel_rect.y + 12, 3, sel_rect.height - 24)
-        pygame.draw.rect(surf, ui.ACCENT, bar, border_radius=2)
+        ui.card(surf, PANEL, 18, alpha=200, edge=ui.PURPLE)
+        sel_rect = pygame.Rect(LEFT, int(self.sel_y), ROW_W, ROW_H - 4)
+        g, pad = ui.glow_ring(sel_rect.size, 10, ui.PINK, 12, 110)
+        surf.blit(g, (sel_rect.x - pad, sel_rect.y - pad), special_flags=pygame.BLEND_RGB_ADD)
+        ui.pill(surf, sel_rect, ui.PINK, 54, 230)
         for i, (key, title, desc) in enumerate(items):
-            k = ui.ease_out((self.t - 0.05 * i) / 0.45)
-            if k <= 0:
-                self.rects.append(pygame.Rect(0, 0, 0, 0))
-                continue
+            k = ui.ease_out((self.t - 0.04 * i) / 0.4)
             y = LIST_Y + i * ROW_H
-            x = LEFT + 6 + int((1 - k) * 30)
-            alpha = int(255 * k)
-            r = pygame.Rect(LEFT - 14, y - 4, ROW_W + 28, ROW_H - 4)
+            r = pygame.Rect(LEFT, y, ROW_W, ROW_H - 4)
             self.rects.append(r)
+            if k <= 0:
+                continue
             selected = i == self.sel
-            title_color = ui.TEXT if selected else ui.TEXT_2
+            color = ui.TEXT if selected else ui.TEXT_2
             if key == "update" and self.app.updater.state in ("available", "downloading", "ready"):
-                title_color = ui.GOOD
+                color = ui.GOOD
             if key == "quit" and selected:
-                title_color = ui.shade(ui.BAD, 1.15)
-            text(surf, title, 19, (x + 8, y + 6), title_color, weight="semibold", alpha=alpha)
-            text(surf, desc, 13, (x + 8, y + 30), ui.TEXT_3 if not selected else ui.TEXT_2, alpha=alpha)
+                color = ui.shade(ui.BAD, 1.3)
+            x = r.x + 34 + int((1 - k) * 24)
+            if selected:
+                ui.neon_text(surf, title.upper(), 15, (x, r.centery), ui.PINK, "midleft", "display", 2.0,
+                             core=color, strength=0.8, spread=6)
+                ax, ay = r.x + 16, r.centery
+                pygame.draw.polygon(surf, ui.shade(ui.PINK, 1.4), [(ax - 4, ay - 6), (ax + 4, ay), (ax - 4, ay + 6)])
+            else:
+                text(surf, title.upper(), 15, (x, r.centery), color, "midleft", "display", tracking=2.0,
+                     alpha=int(255 * k))
             self.draw_row_widget(surf, key, r, selected)
 
     def draw_row_widget(self, surf, key, r, selected):
         s = self.app.settings
-        right = r.right - 18
+        right = r.right - 12
         cy = r.centery
         if key == "level":
-            box = pygame.Rect(0, 0, 104, 32)
+            box = pygame.Rect(0, 0, 96, 24)
             box.midright = (right, cy)
-            ui.pill(surf, box, ui.ACCENT if selected else (255, 255, 255), 30 if selected else 12, 70)
-            text(surf, "<", 16, (box.x + 18, cy), ui.TEXT_2, "center", "bold")
-            text(surf, ">", 16, (box.right - 18, cy), ui.TEXT_2, "center", "bold")
-            text(surf, str(s["start_level"]), 17, box.center, ui.TEXT, "center", "bold")
+            ui.pill(surf, box, ui.CYAN, 30 if selected else 14, 160)
+            text(surf, "<", 15, (box.x + 15, cy), ui.CYAN, "center", "display")
+            text(surf, ">", 15, (box.right - 15, cy), ui.CYAN, "center", "display")
+            text(surf, f"{s['start_level']:02d}", 15, box.center, ui.TEXT, "center", "display")
         elif key == "name":
             shown = self.name_buf if self.editing else s["name"]
             tw = ui.text_size(shown or " ", 15, "semibold")[0]
-            box = pygame.Rect(0, 0, max(120, tw + 34), 32)
+            box = pygame.Rect(0, 0, max(120, tw + 30), 24)
             box.midright = (right, cy)
-            ui.pill(surf, box, ui.ACCENT if self.editing else (255, 255, 255), 34 if self.editing else 12,
-                    150 if self.editing else 60, radius=9)
-            tr = text(surf, shown, 15, (box.x + 16, cy), ui.TEXT, "midleft", "semibold")
+            ui.pill(surf, box, ui.CYAN, 40 if self.editing else 14, 230 if self.editing else 120)
+            tr = text(surf, shown, 15, (box.x + 14, cy), ui.TEXT, "midleft", "semibold")
             if self.editing and int(self.t * 2.4) % 2 == 0:
-                pygame.draw.line(surf, ui.ACCENT, (tr.right + 2, cy - 9), (tr.right + 2, cy + 9), 2)
+                pygame.draw.line(surf, ui.CYAN, (tr.right + 2, cy - 8), (tr.right + 2, cy + 8), 2)
         elif key == "update":
             u = self.app.updater
             if u.state == "downloading":
-                bar = pygame.Rect(0, 0, 120, 6)
+                bar = pygame.Rect(0, 0, 110, 6)
                 bar.midright = (right, cy)
-                ui.progress_bar(surf, bar, u.progress, ui.GOOD, ui.ACCENT)
+                ui.progress_bar(surf, bar, u.progress, ui.GOOD, ui.CYAN)
             elif u.state in ("available", "ready"):
-                ui.badge(surf, "new" if u.state == "available" else "ready", (right, cy), ui.GOOD, "midright")
+                ui.badge(surf, "new" if u.state == "available" else "ready", (right, cy), ui.GOOD, "midright", 10)
             elif u.state == "checking":
                 for i in range(3):
                     a = 0.5 + 0.5 * math.sin(self.t * 6 - i * 0.8)
-                    pygame.draw.circle(surf, ui.mix(ui.TEXT_3, ui.ACCENT, a), (right - 24 + i * 12, cy), 3)
-        elif selected:
-            cx = right - 6
-            pygame.draw.lines(surf, ui.ACCENT, False, [(cx - 5, cy - 6), (cx + 1, cy), (cx - 5, cy + 6)], 2)
+                    pygame.draw.rect(surf, ui.mix(ui.TEXT_3, ui.CYAN, a), (right - 30 + i * 12, cy - 3, 6, 6))
 
-    def draw_demo(self, surf):
-        k = ui.ease_out((self.t - 0.15) / 0.7)
+    def draw_demos(self, surf):
+        k = ui.ease_out((self.t - 0.1) / 0.8)
         if k <= 0:
             return
-        dx = int((1 - k) * 40)
-        box = pygame.Rect(640 + dx, 70, 472, 590)
-        ui.card(surf, box, 22, alpha=150, border=24)
-        ui.label(surf, "Live demo", (box.x + 28, box.y + 22), ui.TEXT_3)
-        pulse = 0.5 + 0.5 * math.sin(self.t * 4)
-        pygame.draw.circle(surf, ui.mix(ui.BAD, (255, 160, 170), pulse), (box.x + 110, box.y + 28), 4)
-        demo, view = self.app.demo, self.app.demo_view
-        g = demo.g
-        cell = view.cell
-        bx, by = box.x + 30, box.y + 66
-        p = g.current
-        view.draw(surf, bx, by, g.board, p.cells() if p else (), p.kind if p else None, g.ghost_cells(),
-                  dim=g.over)
-        sx = bx + G.COLS * cell + 26
-        ui.label(surf, "Next", (sx, by))
-        for i, kind in enumerate(g.queue[:4]):
-            ui.draw_mini(surf, kind, (sx + 50, by + 44 + i * 52), 16 if i == 0 else 13)
-        y = by + 270
-        y = ui.stat(surf, sx, y, "Lines", f"{g.lines}")
-        y = ui.stat(surf, sx, y, "Your best", f"{self.app.settings['best']:,}", color=ui.GOLD)
-        text(surf, "A built-in bot", 12, (sx, box.bottom - 58), ui.TEXT_3)
-        text(surf, "plays while you", 12, (sx, box.bottom - 42), ui.TEXT_3)
-        text(surf, "decide.", 12, (sx, box.bottom - 26), ui.TEXT_3)
+        for i, (demo, view) in enumerate(zip(self.app.demos, self.app.demo_views)):
+            g = demo.g
+            dx = int((1 - k) * 50) * (-1 if i == 0 else 1)
+            bx, by = DEMO_X[i] + dx, DEMO_Y
+            ui.label(surf, f"CPU {i + 1}", (bx - 4, by - 30), ui.CYAN, size=11)
+            text(surf, f"{g.lines:03d}", 14, (bx + 10 * DEMO_CELL + 4, by - 24), ui.TEXT_2, "midright", "display",
+                 tracking=1.5)
+            p = g.current
+            view.draw(surf, bx, by, g.board, p.cells() if p else (), p.kind if p else None, g.ghost_cells(),
+                      dim=g.over)
+            if g.over:
+                ui.neon_text(surf, "GAME OVER", 16, (bx + 5 * DEMO_CELL, by + 10 * DEMO_CELL), ui.PINK, "center",
+                             "black", 2.0)
+            nx = bx + 10 * DEMO_CELL // 2
+            for j, kind in enumerate(g.queue[:3]):
+                ui.draw_mini(surf, kind, (nx - 60 + j * 60, by + 20 * DEMO_CELL + 34), 12)
 
     def draw_footer(self, surf):
-        y = H - 28
+        y = H - 20
         if self.editing:
-            ui.hint_bar(surf, [(["Enter"], "Save name"), (["Esc"], "Cancel")], (LEFT - 14, y), "left")
+            ui.hint_bar(surf, [(["Enter"], "Save name"), (["Esc"], "Cancel")], (24, y), "left")
         else:
             ui.hint_bar(surf, [(["Up", "Down"], "Navigate"), (["Enter"], "Select"), (["M"], "Mute"),
-                               (["F11"], "Fullscreen")], (LEFT - 14, y), "left")
-        label_s = f"v{__version__}   What's new"
-        color = ui.TEXT if self.version_hover else ui.TEXT_3
-        self.version_rect = text(surf, label_s, 13, (W - 88, y), color, "midright", "medium")
-        cx = self.version_rect.right + 10
+                               (["F11"], "Fullscreen")], (24, y), "left")
+        label_s = f"V{__version__}  WHAT'S NEW"
+        color = ui.CYAN if self.version_hover else ui.TEXT_2
+        self.version_rect = text(surf, label_s, 12, (W - 40, y), color, "midright", "display", tracking=1.5)
+        cx = self.version_rect.right + 12
         pygame.draw.lines(surf, color, False, [(cx - 3, y - 5), (cx + 2, y), (cx - 3, y + 5)], 2)
-        self.version_rect.width += 16
+        self.version_rect.width += 18

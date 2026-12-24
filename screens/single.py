@@ -5,15 +5,15 @@ import pygame
 
 import game as G
 import ui
-from screens.common import PlayerView, Scene, modal
+from screens.common import PlayerView, Scene, draw_backdrop, modal
 from settings import ENTER_KEYS
 from ui import W, text
 
-CELL = 30
-BX, BY = (W - G.COLS * CELL) // 2, 86
-SIDE_W = 164
-HOLD_X = BX - 24 - SIDE_W
-NEXT_X = BX + G.COLS * CELL + 24
+CELL = 31
+BX, BY = (W - G.COLS * CELL) // 2, 68
+SIDE_W = 184
+HOLD_X = BX - 26 - SIDE_W
+NEXT_X = BX + G.COLS * CELL + 26
 
 
 def stats_grid(items):
@@ -25,8 +25,8 @@ def stats_grid(items):
         x0 = cr.centerx - col_w * len(items) // 2
         for i, (name, value) in enumerate(items):
             cx = x0 + col_w * i + col_w // 2
-            ui.label(surf, name, (cx, y + 4), ui.TEXT_3, "midtop")
-            text(surf, value, 20, (cx, y + 22), ui.TEXT, "midtop", "semibold")
+            ui.label(surf, name, (cx, y + 4), anchor="midtop", size=11)
+            text(surf, value, 20, (cx, y + 24), ui.TEXT, "midtop", "display")
         return 70
     return draw
 
@@ -99,7 +99,7 @@ class SingleScene(Scene):
                 self.app.save()
 
     def draw(self, surf):
-        surf.blit(self.app.background, (0, 0))
+        draw_backdrop(surf, self.app, "game")
         g = self.g
         pulse = 0.5 + 0.5 * math.sin(self.t * 6)
 
@@ -110,38 +110,42 @@ class SingleScene(Scene):
         qh = ui.draw_queue(surf, NEXT_X, BY, SIDE_W, g.queue, 22)
 
         # stats
-        sy = BY + 126
-        ui.card(surf, (HOLD_X, sy, SIDE_W, 330), 16)
+        sy = BY + 132
+        ui.card(surf, (HOLD_X, sy, SIDE_W, 300), 16)
         x = HOLD_X + 18
-        score = self.shown_score
-        y = ui.stat(surf, x, sy + 16, "Score", f"{score:,}", big=True)
-        pygame.draw.line(surf, (44, 50, 80), (x, y - 4), (HOLD_X + SIDE_W - 18, y - 4))
-        y += 8
-        ui.label(surf, "Level", (x, y))
-        text(surf, str(g.level), 20, (HOLD_X + SIDE_W - 18, y - 3), ui.TEXT, "topright", "semibold")
-        progress = (g.lines % 10) / 10
-        ui.progress_bar(surf, (x, y + 26, SIDE_W - 36, 5), progress)
-        text(surf, f"{10 - g.lines % 10} lines to next", 11, (x, y + 38), ui.TEXT_3)
-        y += 62
-        y = ui.stat(surf, x, y, "Lines", f"{g.lines}")
-        y = ui.stat(surf, x, y, "Time", ui.fmt_time(g.elapsed))
+        right = HOLD_X + SIDE_W - 18
+        y = ui.stat(surf, x, sy + 16, "Score", f"{self.shown_score:,}", big=True)
+        pygame.draw.line(surf, (80, 40, 140), (x, y - 4), (right, y - 4))
+        y += 10
+        ui.label(surf, "Level", (x, y), size=11)
+        ui.neon_text(surf, f"{g.level:02d}", 20, (right, y - 4), ui.CYAN, "topright", "black", 1.0,
+                     core=(210, 250, 255), strength=0.6)
+        ui.progress_bar(surf, (x, y + 28, SIDE_W - 36, 4), (g.lines % 10) / 10, ui.PINK, ui.CYAN)
+        text(surf, f"{10 - g.lines % 10} lines to next level", 12, (x, y + 40), ui.TEXT_3, weight="medium")
+        y += 72
         pps = g.pieces_placed / g.elapsed if g.elapsed > 1 else 0.0
-        ui.stat(surf, x, y, "Pieces / sec", f"{pps:.2f}")
+        for i, (lab, val) in enumerate([("Lines", str(g.lines)), ("Time", ui.fmt_time(g.elapsed)),
+                                        ("PPS", f"{pps:.2f}"), ("Pieces", str(g.pieces_placed))]):
+            cx = x + (i % 2) * 80
+            cy = y + (i // 2) * 52
+            ui.label(surf, lab, (cx, cy), size=10)
+            text(surf, val, 19, (cx, cy + 17), ui.TEXT, weight="display")
 
         by = BY + qh + 14
-        ui.card(surf, (NEXT_X, by, SIDE_W, 72), 16)
-        ui.stat(surf, NEXT_X + 18, by + 14, "Best", f"{max(self.app.settings['best'], g.score):,}",
-                color=ui.GOLD)
-        ui.badge(surf, "Marathon", (NEXT_X, by + 88), ui.ACCENT)
-        ui.hint_bar(surf, [(["Esc"], "Pause")], (NEXT_X, by + 132), "left")
+        ui.card(surf, (NEXT_X, by, SIDE_W, 76), 16, edge=ui.GOLD)
+        ui.label(surf, "Best", (NEXT_X + 18, by + 14), ui.GOLD, size=11)
+        ui.neon_text(surf, f"{max(self.app.settings['best'], g.score):,}", 22, (NEXT_X + 18, by + 34), ui.GOLD,
+                     "topleft", "display", 1.0, core=(255, 240, 190), strength=0.6)
+        ui.badge(surf, "Marathon", (NEXT_X, by + 92), ui.PINK)
+        ui.hint_bar(surf, [(["Esc"], "Pause")], (NEXT_X, by + 140), "left")
 
         if self.paused:
-            modal(surf, "Paused", (ui.TEXT, ui.ACCENT),
+            modal(surf, "Paused", ((255, 255, 255), ui.CYAN),
                   [("Take a breath. Your game is waiting.", 15, ui.TEXT_2, "regular")],
                   [(["Esc"], "Resume"), (["R"], "Restart"), (["Q"], "Quit to menu")])
         elif g.over and self.over_t > 0.35:
-            title = ("New Best!", (ui.shade(ui.GOLD, 1.25), ui.GOLD)) if self.new_best else \
-                ("Game Over", (ui.shade(ui.BAD, 1.3), ui.ACCENT_2))
+            title = ("New Best!", ((255, 255, 255), ui.GOLD)) if self.new_best else \
+                ("Game Over", (ui.GOLD, ui.PINK))
             modal(surf, title[0], title[1],
                   [(f"{g.score:,}", 40, ui.TEXT, "display"), ("points", 13, ui.TEXT_3, "medium")],
                   [(["Enter"], "Play again"), (["Esc"], "Menu")],

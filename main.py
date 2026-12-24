@@ -35,7 +35,7 @@ class TitleBar:
         self.hover = None
         self.last_click = 0.0
         self.icon = ui.draw_logo(18)
-        self.strip = ui.vertical_gradient((W, TITLE_H), (10, 12, 22, 230), (10, 12, 22, 150))
+        self.strip = ui.vertical_gradient((W, TITLE_H), (8, 3, 20, 240), (12, 4, 28, 200))
 
     def buttons(self):
         x = W - self.BTN_W * 3
@@ -101,9 +101,9 @@ class TitleBar:
 
     def draw(self, surf):
         surf.blit(self.strip, (0, 0))
-        pygame.draw.line(surf, (30, 34, 56), (0, TITLE_H - 1), (W, TITLE_H - 1))
+        pygame.draw.line(surf, (110, 40, 150), (0, TITLE_H - 1), (W, TITLE_H - 1))
         surf.blit(self.icon, (12, (TITLE_H - 18) // 2))
-        r = text(surf, "Blockfall", 13, (38, TITLE_H // 2), ui.TEXT_2, "midleft", "semibold")
+        r = text(surf, "BLOCKFALL", 12, (38, TITLE_H // 2), ui.TEXT_2, "midleft", "display", tracking=2)
         text(surf, __version__, 11, (r.right + 8, TITLE_H // 2 + 1), ui.TEXT_3, "midleft", "medium")
         if self.app.snd.muted:
             ui.badge(surf, "muted", (W - self.BTN_W * 3 - 12, TITLE_H // 2), ui.BAD, "midright", 9)
@@ -127,7 +127,7 @@ class TitleBar:
                 pygame.draw.aaline(surf, c, (cx - 5, cy - 5), (cx + 5, cy + 5))
                 pygame.draw.aaline(surf, c, (cx - 5, cy + 5), (cx + 5, cy - 5))
         # hairline frame so the borderless window stays visible on dark desktops
-        pygame.draw.rect(surf, (36, 40, 66), surf.get_rect(), 1)
+        pygame.draw.rect(surf, (90, 34, 130), surf.get_rect(), 1)
 
 
 def _set_windows_app_id():
@@ -164,7 +164,7 @@ class App:
         self.keymap = {}
         self.rebuild_keymap()
         self.snd = Sound(muted=self.settings["muted"])
-        self.background = ui.make_background()
+        self.background = ui.make_background("menu")
         self.ambient = fx.Ambient()
         self.logo48 = ui.draw_logo(48)
         self.titlebar = TitleBar(self)
@@ -237,6 +237,7 @@ class App:
         if u.state == "available" and self.settings["auto_update"] and updater.can_self_install() \
                 and u.asset_url and u.attempts == 0:
             u.download()   # fetch new versions in the background
+        self.ambient.update(dt)
         self.scene.update(dt)
         self.scene.draw(self.screen)
         if self.fade > 0 and self.fade_from is not None:
