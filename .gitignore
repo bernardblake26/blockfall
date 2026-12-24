@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+build/
+dist/
+release/
+*.spec
+# Local shortcut with machine-specific paths
+Blockfall.lnk
